@@ -1003,200 +1003,77 @@ function App() {
 
         {/* ══════════ TODAY DASHBOARD ══════════ */}
         {screen === "home" && section === "home" && (
-          <div className="ft-page">
-            <div className="ft-header">
-              <div>
-                <div className="ft-header-title">Today</div>
-                <div className="ft-header-sub">{dateDisplay} · open since {timeDisplay}</div>
-              </div>
-              <button className="ft-header-shield" onClick={() => switchSection("cash-register")}>
-                <ShieldIcon />
+          <div className="ft-page ft-landing">
+            <div className="ft-landing-top">
+              <img src="icons/logo-header.png" alt="FunTunes" className="ft-landing-logo" />
+              <div className="ft-landing-date">{dateDisplay}</div>
+            </div>
+
+            {/* Search */}
+            <div className="ft-landing-search">
+              <svg className="ft-landing-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9a7cc4" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+              <input className="ft-landing-search-input" placeholder="Search entries, kids, phone..." readOnly onClick={()=>{ switchSection("entries"); setTimeout(()=>{ const el=document.querySelector(".ft-search-input"); if(el){el.focus();} },150); }} />
+            </div>
+
+            {/* Module cards */}
+            <div className="ft-landing-grid">
+              <button className="ft-landing-card ft-landing-card--booking" onClick={()=>startNewEntry("funzone")}>
+                <div className="ft-landing-card-icon">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                </div>
+                <div className="ft-landing-card-label">New Booking</div>
+                <div className="ft-landing-card-sub">Walk-in or birthday</div>
+              </button>
+
+              <button className="ft-landing-card ft-landing-card--entries" onClick={()=>switchSection("entries")}>
+                <div className="ft-landing-card-icon">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>
+                </div>
+                <div className="ft-landing-card-label">Entries</div>
+                <div className="ft-landing-card-sub">{todayEntries.length} today · ₹{todayRevenue.toLocaleString("en-IN")}</div>
+              </button>
+
+              <button className="ft-landing-card ft-landing-card--cash" onClick={()=>switchSection("cash-register")}>
+                <div className="ft-landing-card-icon">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 8c-2.2 0-4 1-4 2.5S9.8 13 12 13s4 1 4 2.5S14.2 18 12 18"/><path d="M12 6v2m0 10v2"/><circle cx="12" cy="12" r="10"/></svg>
+                </div>
+                <div className="ft-landing-card-label">Cash Register</div>
+                <div className="ft-landing-card-sub">UPI ₹{todayUpi.toLocaleString("en-IN")} · Cash ₹{todayCash.toLocaleString("en-IN")}</div>
+              </button>
+
+              <button className="ft-landing-card ft-landing-card--bday" onClick={()=>switchSection("birthdays")}>
+                <div className="ft-landing-card-icon">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15.5v-2a3 3 0 00-3-3H6a3 3 0 00-3 3v2"/><path d="M12 7V4m-3 3V5.5M15 7V5.5"/><path d="M12 4a1 1 0 100-2 1 1 0 000 2zM9 5.5a1 1 0 100-2 1 1 0 000 2zM15 5.5a1 1 0 100-2 1 1 0 000 2z"/><rect x="3" y="15.5" width="18" height="5" rx="1.5"/></svg>
+                </div>
+                <div className="ft-landing-card-label">Birthdays</div>
+                <div className="ft-landing-card-sub">{birthdays.filter(b=>b.status==="booking").length} booked · {birthdays.length} this month</div>
               </button>
             </div>
 
-            {/* Hero quick links */}
-            <div className="ft-hero-row">
-              <button className="ft-hero-card ft-hero-card--primary" onClick={()=>startNewEntry("funzone")}>
-                <div className="ft-hero-icon">
-                  <svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="#fff" strokeWidth="2.2"><path d="M10 4v12M4 10h12"/></svg>
+            {/* Playing now compact */}
+            {activeNow.length > 0 && (
+              <div className="ft-landing-active">
+                <div className="ft-landing-active-header">
+                  <div className="ft-playing-pulse"></div>
+                  <span>{activeNow.length} playing now</span>
                 </div>
-                <div>
-                  <div className="ft-hero-title">New booking</div>
-                  <div className="ft-hero-sub">Log a walk-in · 3 fields</div>
-                </div>
-              </button>
-              <button className="ft-hero-card" onClick={()=>{setExpensePopup({date:filterDate,amount:"",description:"",category:"misc"});}}>
-                <div className="ft-hero-icon ft-hero-icon--muted">
-                  <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#6d3f9c" strokeWidth="1.7"><circle cx="10" cy="10" r="6.5"/><path d="M10 6.5v7"/></svg>
-                </div>
-                <div>
-                  <div className="ft-hero-title" style={{color:C.text}}>Add expense</div>
-                  <div className="ft-hero-sub" style={{color:C.textLight}}>cash out</div>
-                </div>
-              </button>
-            </div>
-
-            {/* Stat tiles */}
-            <div className="ft-stat-grid">
-              <div className="ft-stat-card">
-                <div className="ft-stat-label">KIDS IN TODAY</div>
-                <div className="ft-stat-value">{todayKids || 0}</div>
-                <div className="ft-stat-mini-bars">
-                  {[20,35,28,42,55,48,70].map((h,i) => (
-                    <span key={i} style={{height:`${h}%`,background:i===6?"linear-gradient(180deg,#9a63dd,#5d2a99)":"rgba(124,63,196,0.15)",flex:1,borderRadius:2}} />
-                  ))}
-                </div>
-              </div>
-              <div className="ft-stat-card">
-                <div className="ft-stat-label">COLLECTED</div>
-                <div className="ft-stat-value" style={{color:C.deepest}}>
-                  ₹{todayRevenue.toLocaleString("en-IN")}
-                  {todayRevenue > 0 && <span className="ft-stat-delta">+{Math.round((todayRevenue/(todayRevenue+1000))*100)}%</span>}
-                </div>
-                <div className="ft-stat-sub"><span>UPI ₹{todayUpi.toLocaleString("en-IN")}</span><span style={{marginLeft:"auto"}}>Cash ₹{todayCash.toLocaleString("en-IN")}</span></div>
-              </div>
-              <div className="ft-stat-card">
-                <div className="ft-stat-label">CASH IN DRAWER</div>
-                <div className="ft-stat-value" style={{color:C.deepest}}>₹{todayCash.toLocaleString("en-IN")}</div>
-                <div className="ft-stat-sub">
-                  <span>opening float</span><span style={{marginLeft:"auto"}}>₹500</span>
-                </div>
-                <div className="ft-stat-sub">
-                  <span>expenses</span><span style={{marginLeft:"auto"}}>₹{todayExpenseTotal.toLocaleString("en-IN")}</span>
-                </div>
-              </div>
-              <div className="ft-stat-card">
-                <div className="ft-stat-label">SOCKS SOLD</div>
-                <div className="ft-stat-value">{todaySocks || 0}</div>
-                <div className="ft-entry-progress-bar" style={{marginTop:8}}>
-                  <div className="ft-entry-progress-fill" style={{background:"linear-gradient(90deg,#7c3fc4,#5d2a99)",width:`${Math.min(100,(todaySocks/100)*100)}%`}} />
-                </div>
-                <div className="ft-stat-sub" style={{marginTop:6}}>{Math.max(0,100-todaySocks)} pairs left</div>
-              </div>
-            </div>
-
-            {/* Playing now dark card */}
-            <div className="ft-playing">
-              <div className="ft-playing-header">
-                <div className="ft-playing-pulse"></div>
-                <span className="ft-playing-count">Playing now</span>
-                <span className="ft-playing-count" style={{opacity:.6}}>{activeNow.length} sessions</span>
-                <span className="ft-playing-revenue">click a row to extend or check out</span>
-              </div>
-              {activeNow.length > 0 ? (
-                <div className="ft-playing-list">
-                  {activeNow.slice(0,6).map(e => {
-                    const mLeft = getMinutesLeft(e);
-                    const pct = getProgressPct(e);
-                    const isDue = mLeft <= 5;
-                    const hasCashDue = (e.mop||"").toLowerCase().includes("cash") && !e.paid;
-                    return (
-                      <div key={e.id} className="ft-playing-row" onClick={()=>handleEdit(e)} style={{cursor:"pointer"}}>
-                        <span className="name">
-                          {e.customerName||"Guest"}
-                          {hasCashDue && <span className="cash-due">CASH DUE</span>}
-                        </span>
-                        <span className="time">{formatTime12(e.timeIn)} → {formatTime12(e.timeOut)}</span>
-                        <div className="ft-progress-bar">
-                          <div className="ft-progress-fill" style={{width:`${pct}%`,background:isDue?"linear-gradient(90deg,#ff9db4,#e84393)":"linear-gradient(90deg,#a97ae0,#e6d4ff)"}} />
-                        </div>
-                        <span className="ft-playing-meta">{mLeft} min left</span>
-                        <button className="ft-playing-extend" onClick={ev=>{ev.stopPropagation();handleEdit(e);}}>Extend</button>
+                {activeNow.slice(0,4).map(e => {
+                  const mLeft = getMinutesLeft(e);
+                  const pct = getProgressPct(e);
+                  const isDue = mLeft <= 5;
+                  return (
+                    <div key={e.id} className="ft-landing-active-row" onClick={()=>handleEdit(e)}>
+                      <span className="ft-landing-active-name">{e.customerName||"Guest"}</span>
+                      <div className="ft-progress-bar" style={{flex:1,margin:"0 10px"}}>
+                        <div className="ft-progress-fill" style={{width:`${pct}%`,background:isDue?"linear-gradient(90deg,#ff9db4,#e84393)":"linear-gradient(90deg,#a97ae0,#7c3fc4)"}} />
                       </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div style={{padding:"18px 0",textAlign:"center",color:"#b3a3cd",fontSize:13}}>No active sessions right now</div>
-              )}
-              <div className="ft-playing-chart-section">
-                <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-                  <span style={{fontSize:10,fontFamily:"var(--ft-mono)",color:"#8b7daa",letterSpacing:".08em"}}>BY HOUR</span>
-                  <span style={{fontSize:9,fontFamily:"var(--ft-mono)",color:"#8b7daa"}}>3p–10p</span>
-                </div>
-                <div className="ft-playing-bars" style={{marginTop:8}}>
-                  {(() => {
-                    const hourCounts = [0,0,0,0,0,0,0];
-                    todayEntries.forEach(e => {
-                      const tIn = e.timeIn;
-                      if (!tIn) return;
-                      const h = parseInt(tIn.split(":")[0])||0;
-                      if (h >= 15 && h <= 21) hourCounts[h-15]++;
-                    });
-                    const maxC = Math.max(...hourCounts, 1);
-                    return hourCounts.map((c,i) => {
-                      const pctH = Math.max(12, (c/maxC)*100);
-                      const now = new Date().getHours();
-                      const isCurrentHour = now === i+15;
-                      const isPast = now > i+15;
-                      let bg = `rgba(255,255,255,${0.10 + (c/maxC)*0.08})`;
-                      if (c > 0 && isPast) bg = `rgba(160,140,200,${0.3 + (c/maxC)*0.4})`;
-                      if (c > 0 && isCurrentHour) bg = "linear-gradient(180deg,#c9a3ff,#7c3fc4)";
-                      if (c > 0 && i >= 5) bg = `linear-gradient(180deg,${c/maxC>0.7?"#8affe0,#33c9a6":"#c9a3ff,#7c3fc4"})`;
-                      return <span key={i} className="ft-playing-bar" style={{height:`${pctH}%`,background:bg}} />;
-                    });
-                  })()}
-                </div>
+                      <span className="ft-landing-active-time">{mLeft}m</span>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
+            )}
 
-            {/* Bottom 2-col: Birthdays + Admin */}
-            <div className="ft-dash-bottom">
-              {/* Birthdays widget */}
-              <div className="ft-bday-widget ft-bday-widget--dash">
-                <div className="ft-bday-widget-header">
-                  <span className="title">Birthdays this week</span>
-                  <span className="count">{birthdays.length} · {birthdays.filter(b=>(b.status||"not_contacted")!=="not_contacted").length} contacted</span>
-                  <span className="ft-bday-view-all" onClick={()=>switchSection("birthdays")}>View all →</span>
-                </div>
-                {birthdays.length > 0 ? (
-                  <div className="ft-bday-widget-list">
-                    {birthdays.slice(0,4).map((b,i) => {
-                      const age = b.year ? (new Date().getFullYear() - parseInt(b.year)) : "";
-                      return (
-                        <div key={b.key||i} className="ft-bday-widget-row">
-                          <div className="ft-bday-day">{b.day||"?"}</div>
-                          <div style={{flex:1,minWidth:0}}>
-                            <div style={{fontWeight:600,fontSize:13}}>{b.kidName||"—"}</div>
-                            <div style={{fontSize:10.5,fontFamily:"var(--ft-mono)",color:C.textLight}}>
-                              {b.phone||""}{age ? ` · turns ${age}` : ""}
-                            </div>
-                          </div>
-                          <div style={{display:"flex",gap:5}}>
-                            {b.phone && <a href={`tel:${b.phone}`} className="ft-dash-action-btn">Call</a>}
-                            {b.phone && <a href={`https://wa.me/91${b.phone}`} target="_blank" rel="noopener" className="ft-dash-action-btn">WhatsApp</a>}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div style={{padding:"16px 0",textAlign:"center",color:C.textLight,fontSize:12}}>No birthdays this week</div>
-                )}
-              </div>
-
-              {/* Admin panel */}
-              <div className="ft-admin-widget">
-                <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
-                  <ShieldIcon />
-                  <span style={{fontWeight:700,fontSize:14}}>Admin only</span>
-                  <span style={{marginLeft:"auto",fontSize:11,fontFamily:"var(--ft-mono)",color:C.textLight}}>PIN</span>
-                </div>
-                {[
-                  {key:"cash-register",label:"Cash Register",icon:"💰"},
-                  {key:"expenses",label:"Profit / Loss",icon:"📊"},
-                  {key:"staff",label:"Staff salary",icon:"👥"},
-                ].map(item => (
-                  <button key={item.key} className="ft-admin-row" onClick={()=>switchSection(item.key)}>
-                    <span>{item.label}</span>
-                    <span style={{color:C.textLight,fontSize:12,fontFamily:"var(--ft-mono)"}}>₹ ····</span>
-                  </button>
-                ))}
-                <button className="ft-btn-primary ft-btn-primary--lg" style={{marginTop:14}} onClick={()=>switchSection("cash-register")}>
-                  Unlock admin mode
-                </button>
-              </div>
-            </div>
           </div>
         )}
 
