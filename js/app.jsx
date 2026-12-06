@@ -182,7 +182,7 @@ function App() {
     setTimeout(() => chatEndRef.current?.scrollIntoView({behavior:"smooth"}), 50);
     try {
       const today = new Date().toISOString().slice(0,10);
-      const entriesData = entries.map(e => ({
+      const entriesData = todayEntries.map(e => ({
         name:e.customerName, date:e.date, amount:parseInt(e.amount)||0, socks:parseInt(e.socks)||0,
         mop:e.mop, entryType:e.entryType||"funzone", hours:e.hours,
         playUpi:parseInt(e.playUpi)||0, playCash:parseInt(e.playCash)||0,
@@ -1084,12 +1084,6 @@ function App() {
               <div className="ft-landing-date">{dateDisplay}</div>
             </div>
 
-            {/* Search */}
-            <div className="ft-landing-search">
-              <svg className="ft-landing-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9a7cc4" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
-              <input className="ft-landing-search-input" placeholder="Search entries, kids, phone..." readOnly onClick={()=>{ switchSection("entries"); setTimeout(()=>{ const el=document.querySelector(".ft-search-input"); if(el){el.focus();} },150); }} />
-            </div>
-
             {/* Module cards */}
             <div className="ft-landing-grid">
               <button className="ft-landing-card ft-landing-card--booking" onClick={()=>startNewEntry("funzone")}>
@@ -1124,30 +1118,6 @@ function App() {
                 <div className="ft-landing-card-sub">{birthdays.filter(b=>b.status==="booking").length} booked · {birthdays.length} this month</div>
               </button>
             </div>
-
-            {/* Playing now compact */}
-            {activeNow.length > 0 && (
-              <div className="ft-landing-active">
-                <div className="ft-landing-active-header">
-                  <div className="ft-playing-pulse"></div>
-                  <span>{activeNow.length} playing now</span>
-                </div>
-                {activeNow.slice(0,4).map(e => {
-                  const mLeft = getMinutesLeft(e);
-                  const pct = getProgressPct(e);
-                  const isDue = mLeft <= 5;
-                  return (
-                    <div key={e.id} className="ft-landing-active-row" onClick={()=>handleEdit(e)}>
-                      <span className="ft-landing-active-name">{e.customerName||"Guest"}</span>
-                      <div className="ft-progress-bar" style={{flex:1,margin:"0 10px"}}>
-                        <div className="ft-progress-fill" style={{width:`${pct}%`,background:isDue?"linear-gradient(90deg,#ff9db4,#e84393)":"linear-gradient(90deg,#a97ae0,#7c3fc4)"}} />
-                      </div>
-                      <span className="ft-landing-active-time">{mLeft}m</span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
 
             {/* Chat Agent */}
             <div className={`ft-chat ${chatOpen?"ft-chat--open":""}`}>

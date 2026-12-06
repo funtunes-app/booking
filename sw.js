@@ -1,5 +1,5 @@
 // FunTunes Service Worker — enables PWA install
-var CACHE_NAME = "funtunes-v143";
+var CACHE_NAME = "funtunes-v144";
 var urlsToCache = [
   "./",
   "css/app.css",
