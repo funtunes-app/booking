@@ -37,22 +37,24 @@ serve(async (req) => {
     const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
     const today = new Date().toISOString().slice(0, 10);
 
-    // Fetch last 30 days of entries
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    const fromDate = thirtyDaysAgo.toISOString().slice(0, 10);
+    // Fetch last 14 days of entries (keeps response fast)
+    const daysBack = new Date();
+    daysBack.setDate(daysBack.getDate() - 14);
+    const fromDate = daysBack.toISOString().slice(0, 10);
 
-    const { data: entries } = await sb
-      .from("entries")
-      .select("date, customer_name, amount, socks, mop, play_upi, play_cash, socks_upi, socks_cash, num_kids, hours, time_in, time_out, entry_type, phone")
-      .gte("date", fromDate)
-      .order("date", { ascending: false })
-      .limit(500);
+    const [entriesRes, bdayRes] = await Promise.all([
+      sb.from("entries")
+        .select("date, customer_name, amount, socks, play_upi, play_cash, socks_upi, socks_cash, num_kids, time_in, time_out, entry_type")
+        .gte("date", fromDate)
+        .order("date", { ascending: false })
+        .limit(300),
+      sb.from("birthday_crm")
+        .select("customer_name, phone, status, package_type, event_date, notes")
+        .limit(50),
+    ]);
 
-    const { data: birthdays } = await sb
-      .from("birthday_crm")
-      .select("*")
-      .limit(100);
+    const entries = entriesRes.data;
+    const birthdays = bdayRes.data;
 
     const allEntries = entries || [];
 
@@ -89,7 +91,7 @@ serve(async (req) => {
 
     // Birthday summary
     const bdayList = (birthdays || []).map((b: any) => ({
-      name: b.customer_name || b.name, phone: b.phone, status: b.status,
+      name: b.customer_name, phone: b.phone, status: b.status,
       package: b.package_type, eventDate: b.event_date, notes: b.notes,
     }));
 

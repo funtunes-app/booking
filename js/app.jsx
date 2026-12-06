@@ -195,14 +195,14 @@ function App() {
         if (!resp.ok) throw new Error("HTTP "+resp.status);
         const data = await resp.json();
         if (data.error) throw new Error(data.error);
-        reply = data.reply;
+        reply = data.reply || "I couldn't understand that. Try asking about today's entries or revenue.";
       } catch(e) {
         console.warn("Chat agent edge function failed:", e.message);
         const today = new Date().toISOString().slice(0,10);
         const ctx = {today, entries:todayEntries.map(e=>({name:e.customerName,date:e.date,amount:parseInt(e.amount)||0,socks:parseInt(e.socks)||0,numKids:parseInt(e.numKids)||1,playUpi:parseInt(e.playUpi)||0,playCash:parseInt(e.playCash)||0,socksUpi:parseInt(e.socksUpi)||0,socksCash:parseInt(e.socksCash)||0,timeIn:e.timeIn,timeOut:e.timeOut,mop:e.mop,entryType:e.entryType||"funzone"})), birthdays, question:msg};
         reply = generateLocalReply(ctx);
       }
-      setChatMessages(prev => [...prev, {role:"agent", text:reply}]);
+      setChatMessages(prev => [...prev, {role:"agent", text:String(reply||"")}]);
     } catch(err) {
       setChatMessages(prev => [...prev, {role:"agent", text:"Sorry, something went wrong. Please try again."}]);
     }
@@ -1048,7 +1048,7 @@ function App() {
       </div>}
 
       {/* ── Desktop Icon Rail ── */}
-      {screen === "home" && (
+      {screen === "home" && !chatOpen && (
         <nav className="ft-rail">
           <div className="ft-rail-logo" onClick={() => switchSection("home")}><img src="icons/logo-header.png" alt="FunTunes" /></div>
           {[
@@ -1127,64 +1127,6 @@ function App() {
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--ft-primary)" strokeWidth="2.5" strokeLinecap="round"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
 
-          </div>
-        )}
-
-        {/* ══════════ CHAT FULL PAGE ══════════ */}
-        {chatOpen && (
-          <div className="ft-chat-page">
-            <div className="ft-chat-page-header">
-              <button className="ft-chat-back" onClick={()=>setChatOpen(false)}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
-              </button>
-              <div className="ft-chat-avatar">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
-              </div>
-              <div>
-                <div className="ft-chat-header-title">FunTunes Assistant</div>
-                <div className="ft-chat-header-sub">{chatLoading ? "Thinking..." : "Online"}</div>
-              </div>
-            </div>
-
-            <div className="ft-chat-page-body">
-              {chatMessages.length === 0 && (
-                <div className="ft-chat-empty">
-                  <div className="ft-chat-empty-icon">
-                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--ft-primary)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
-                  </div>
-                  <div className="ft-chat-empty-text">Ask me about today's entries, revenue, or birthday bookings</div>
-                  <div className="ft-chat-chips">
-                    <button className="ft-chat-chip" onClick={()=>handleChatSend("How many kids today?")}>Kids today</button>
-                    <button className="ft-chat-chip" onClick={()=>handleChatSend("Today's revenue")}>Revenue</button>
-                    <button className="ft-chat-chip" onClick={()=>handleChatSend("Who's playing now?")}>Playing now</button>
-                    <button className="ft-chat-chip" onClick={()=>handleChatSend("Birthday bookings this month")}>Birthdays</button>
-                  </div>
-                </div>
-              )}
-              <div className="ft-chat-messages">
-                {chatMessages.map((m,i) => (
-                  <div key={i} className={`ft-chat-msg ft-chat-msg--${m.role}`}
-                    dangerouslySetInnerHTML={{__html: m.text.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\n/g,"<br/>")}} />
-                ))}
-                {chatLoading && (
-                  <div className="ft-chat-typing">
-                    <div className="ft-chat-dot"></div><div className="ft-chat-dot"></div><div className="ft-chat-dot"></div>
-                  </div>
-                )}
-                <div ref={chatEndRef} />
-              </div>
-            </div>
-
-            <div className="ft-chat-page-footer">
-              <input className="ft-chat-input" placeholder="Ask me anything..."
-                value={chatInput} onChange={e=>setChatInput(e.target.value)}
-                onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();handleChatSend();}}}
-                autoFocus
-              />
-              <button className="ft-chat-send" disabled={!chatInput.trim()||chatLoading} onClick={()=>handleChatSend()}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-              </button>
-            </div>
           </div>
         )}
 
@@ -2421,6 +2363,64 @@ function App() {
         confirmLabel={confirmAction.confirmLabel}
         onConfirm={()=>{confirmAction.onConfirm();setConfirmAction(null);}}
         onCancel={()=>setConfirmAction(null)} />}
+
+      {/* ══════════ CHAT FULL PAGE ══════════ */}
+      {chatOpen && (
+        <div className="ft-chat-page">
+          <div className="ft-chat-page-header">
+            <button className="ft-chat-back" onClick={()=>setChatOpen(false)}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <div className="ft-chat-avatar">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+            </div>
+            <div>
+              <div className="ft-chat-header-title">FunTunes Assistant</div>
+              <div className="ft-chat-header-sub">{chatLoading ? "Thinking..." : "Online"}</div>
+            </div>
+          </div>
+
+          <div className="ft-chat-page-body">
+            {chatMessages.length === 0 && (
+              <div className="ft-chat-empty">
+                <div className="ft-chat-empty-icon">
+                  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--ft-primary)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+                </div>
+                <div className="ft-chat-empty-text">Ask me about today's entries, revenue, or birthday bookings</div>
+                <div className="ft-chat-chips">
+                  <button className="ft-chat-chip" onClick={()=>handleChatSend("How many kids today?")}>Kids today</button>
+                  <button className="ft-chat-chip" onClick={()=>handleChatSend("Today's revenue")}>Revenue</button>
+                  <button className="ft-chat-chip" onClick={()=>handleChatSend("Who's playing now?")}>Playing now</button>
+                  <button className="ft-chat-chip" onClick={()=>handleChatSend("Birthday bookings this month")}>Birthdays</button>
+                </div>
+              </div>
+            )}
+            <div className="ft-chat-messages">
+              {chatMessages.map((m,i) => (
+                <div key={i} className={`ft-chat-msg ft-chat-msg--${m.role}`}
+                  dangerouslySetInnerHTML={{__html: (m.text||"").replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\n/g,"<br/>")}} />
+              ))}
+              {chatLoading && (
+                <div className="ft-chat-typing">
+                  <div className="ft-chat-dot"></div><div className="ft-chat-dot"></div><div className="ft-chat-dot"></div>
+                </div>
+              )}
+              <div ref={chatEndRef} />
+            </div>
+          </div>
+
+          <div className="ft-chat-page-footer">
+            <input className="ft-chat-input" placeholder="Ask me anything..."
+              value={chatInput} onChange={e=>setChatInput(e.target.value)}
+              onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();handleChatSend();}}}
+              autoFocus
+            />
+            <button className="ft-chat-send" disabled={!chatInput.trim()||chatLoading} onClick={()=>handleChatSend()}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </div>
+        </div>
+      )}
 
     </div>
   );
