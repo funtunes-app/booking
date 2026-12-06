@@ -397,7 +397,8 @@ const BookedCard = ({record, onSave, onPaymentAdded}) => {
         numKids: 1, hours: "0", timeIn: "", timeOut: "",
         socks: 0, socksMop: "", playUpi: payForm.mop === "UPI" ? (parseInt(payForm.amount)||0) : 0,
         playCash: payForm.mop === "Cash" ? (parseInt(payForm.amount)||0) : 0,
-        socksUpi: 0, socksCash: 0,
+        playBank: payForm.mop === "Bank" ? (parseInt(payForm.amount)||0) : 0,
+        socksUpi: 0, socksCash: 0, socksBank: 0,
       });
       setPayForm({detail:"", paymentDate:new Date().toISOString().slice(0,10), amount:"", mop:"UPI"});
       setShowAddPay(false);
@@ -527,7 +528,7 @@ const BookedCard = ({record, onSave, onPaymentAdded}) => {
                   onChange={e=>setPayForm(f=>({...f,amount:e.target.value.replace(/\D/g,"")}))} style={{paddingLeft:24}} />
               </div>
               <div className="ft-pay-chips ft-pay-chips--inline" style={{flex:1}}>
-                {["UPI","Cash"].map(m => (
+                {["UPI","Cash","Bank"].map(m => (
                   <button key={m} type="button" className={`ft-pay-chip${payForm.mop===m?" is-active":""}`}
                     onClick={()=>setPayForm(f=>({...f,mop:m}))}>{m}</button>
                 ))}
@@ -879,8 +880,12 @@ const MonthlyExpensesDashboard = ({expenses, month, year, onChangeMonth, onChang
 const CashFlowSummary = ({entries, expenses}) => {
   const totalUpi = entries.reduce((a,e) => a + (parseInt(e.playUpi)||0) + (parseInt(e.socksUpi)||0), 0);
   const totalCash = entries.reduce((a,e) => a + (parseInt(e.playCash)||0) + (parseInt(e.socksCash)||0), 0);
-  const totalExpenses = expenses.reduce((a,e) => a + (parseInt(e.amount)||0), 0);
-  const netCash = totalCash - totalExpenses;
+  const totalBank = entries.reduce((a,e) => a + (parseInt(e.playBank)||0) + (parseInt(e.socksBank)||0), 0);
+  const cashExp = expenses.filter(e=>(e.mop||"Cash")==="Cash").reduce((a,e) => a + (parseInt(e.amount)||0), 0);
+  const upiExp = expenses.filter(e=>e.mop==="UPI").reduce((a,e) => a + (parseInt(e.amount)||0), 0);
+  const bankExp = expenses.filter(e=>e.mop==="Bank").reduce((a,e) => a + (parseInt(e.amount)||0), 0);
+  const totalExpenses = cashExp + upiExp + bankExp;
+  const netCash = totalCash - cashExp;
   const f = (v) => `₹${v.toLocaleString("en-IN")}`;
 
   return (
@@ -889,13 +894,20 @@ const CashFlowSummary = ({entries, expenses}) => {
         <div className="ft-stat-card">
           <div className="ft-stat-label">UPI Received</div>
           <div className="ft-stat-value" style={{color:C.blue}}>{f(totalUpi)}</div>
+          {upiExp > 0 && <div className="ft-stat-sub" style={{color:C.danger}}>Exp: {f(upiExp)}</div>}
         </div>
         <div className="ft-stat-card">
           <div className="ft-stat-label">Cash Received</div>
           <div className="ft-stat-value" style={{color:C.green}}>{f(totalCash)}</div>
+          {cashExp > 0 && <div className="ft-stat-sub" style={{color:C.danger}}>Exp: {f(cashExp)}</div>}
         </div>
+        {(totalBank > 0 || bankExp > 0) && <div className="ft-stat-card">
+          <div className="ft-stat-label">Bank Received</div>
+          <div className="ft-stat-value" style={{color:"#8b5cf6"}}>{f(totalBank)}</div>
+          {bankExp > 0 && <div className="ft-stat-sub" style={{color:C.danger}}>Exp: {f(bankExp)}</div>}
+        </div>}
         <div className="ft-stat-card">
-          <div className="ft-stat-label">Cash Expenses</div>
+          <div className="ft-stat-label">Total Expenses</div>
           <div className="ft-stat-value" style={{color:C.danger}}>{f(totalExpenses)}</div>
         </div>
         <div className="ft-cr-total">
@@ -947,7 +959,7 @@ const ExpenseList = ({expenses, onDelete}) => {
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
             <div>
               <div style={{fontSize:12,fontWeight:600}}>{(e.date||"").split("-").reverse().join("/")} · {catLabel(e.category)}</div>
-              <div style={{fontSize:11,color:C.textLight}}>{e.description||"—"}</div>
+              <div style={{fontSize:11,color:C.textLight}}>{e.description||"—"} · <span style={{color:e.mop==="UPI"?C.blue:e.mop==="Bank"?"#8b5cf6":C.green}}>{e.mop||"Cash"}</span></div>
             </div>
             <div style={{display:"flex",alignItems:"center",gap:6}}>
               <span style={{fontWeight:700,fontSize:13,color:C.danger}}>{f(e.amount)}</span>
@@ -969,10 +981,13 @@ const StatsDashboard = ({entries, expenses, onDeleteExpense}) => {
   const totalRevenue = entries.reduce((a,e) => a + (parseInt(e.amount)||0) + (parseInt(e.socks)||0), 0);
   const totalPlayUpi = entries.reduce((a,e) => a + (parseInt(e.playUpi)||0), 0);
   const totalPlayCash = entries.reduce((a,e) => a + (parseInt(e.playCash)||0), 0);
+  const totalPlayBank = entries.reduce((a,e) => a + (parseInt(e.playBank)||0), 0);
   const totalSocksUpi = entries.reduce((a,e) => a + (parseInt(e.socksUpi)||0), 0);
   const totalSocksCash = entries.reduce((a,e) => a + (parseInt(e.socksCash)||0), 0);
+  const totalSocksBank = entries.reduce((a,e) => a + (parseInt(e.socksBank)||0), 0);
   const totalUpi = totalPlayUpi + totalSocksUpi;
   const totalCash = totalPlayCash + totalSocksCash;
+  const totalBank = totalPlayBank + totalSocksBank;
   const totalSocks = entries.reduce((a,e) => a + (parseInt(e.socks)||0), 0);
   const totalBday = entries.filter(e => (e.entryType || "funzone") === "birthday").reduce((a,e) => a + (parseInt(e.amount)||0), 0);
   const allExpenses = expenses || [];
@@ -981,16 +996,17 @@ const StatsDashboard = ({entries, expenses, onDeleteExpense}) => {
   const grouped = {};
   entries.forEach(e => {
     const key = e.date || "unknown";
-    if (!grouped[key]) grouped[key] = {revenue:0,kids:0,count:0,upi:0,cash:0,expenses:0};
+    if (!grouped[key]) grouped[key] = {revenue:0,kids:0,count:0,upi:0,cash:0,bank:0,expenses:0};
     grouped[key].revenue += (parseInt(e.amount)||0) + (parseInt(e.socks)||0);
     grouped[key].kids += parseInt(e.numKids)||1;
     grouped[key].count += 1;
     grouped[key].upi += (parseInt(e.playUpi)||0) + (parseInt(e.socksUpi)||0);
     grouped[key].cash += (parseInt(e.playCash)||0) + (parseInt(e.socksCash)||0);
+    grouped[key].bank += (parseInt(e.playBank)||0) + (parseInt(e.socksBank)||0);
   });
   allExpenses.forEach(e => {
     const key = e.date || "unknown";
-    if (!grouped[key]) grouped[key] = {revenue:0,kids:0,count:0,upi:0,cash:0,expenses:0};
+    if (!grouped[key]) grouped[key] = {revenue:0,kids:0,count:0,upi:0,cash:0,bank:0,expenses:0};
     grouped[key].expenses += parseInt(e.amount)||0;
   });
   const sorted = Object.keys(grouped).sort();
@@ -1010,7 +1026,7 @@ const StatsDashboard = ({entries, expenses, onDeleteExpense}) => {
         <div className="ft-stat-card">
           <div className="ft-stat-label">Revenue</div>
           <div className="ft-stat-value" style={{color:C.deepest}}>{f(totalRevenue)}</div>
-          <div className="ft-stat-sub">UPI {f(totalUpi)} · Cash {f(totalCash)}</div>
+          <div className="ft-stat-sub">UPI {f(totalUpi)} · Cash {f(totalCash)}{totalBank>0?" · Bank "+f(totalBank):""}</div>
         </div>
         <div className="ft-stat-card">
           <div className="ft-stat-label">Socks</div>
@@ -1040,7 +1056,7 @@ const StatsDashboard = ({entries, expenses, onDeleteExpense}) => {
           <div style={{fontSize:13,fontWeight:700,marginBottom:10}}>Daily Breakdown</div>
           <div style={{overflowX:"auto"}}>
             <table className="ft-table">
-              <thead><tr><th>Date</th><th>Kids</th><th>UPI</th><th>Cash</th><th>Expenses</th><th>Net Cash</th></tr></thead>
+              <thead><tr><th>Date</th><th>Kids</th><th>UPI</th><th>Cash</th><th>Bank</th><th>Expenses</th><th>Net Cash</th></tr></thead>
               <tbody>
                 {rows.map((r,i) => (
                   <tr key={i}>
@@ -1048,6 +1064,7 @@ const StatsDashboard = ({entries, expenses, onDeleteExpense}) => {
                     <td>{r.kids}</td>
                     <td style={{color:C.blue}}>{f(r.upi)}</td>
                     <td style={{color:C.green}}>{f(r.cash)}</td>
+                    <td style={{color:"#8b5cf6"}}>{r.bank>0?f(r.bank):"—"}</td>
                     <td style={{color:r.expenses>0?C.danger:undefined}}>{r.expenses>0?f(r.expenses):"—"}</td>
                     <td style={{fontWeight:800,color:r.cash-r.expenses>=0?C.green:C.danger}}>{f(r.cash - r.expenses)}</td>
                   </tr>
@@ -1071,8 +1088,10 @@ const PnLReport = ({entries, expenses, monthlyExpenses, month, year, onChangeMon
   const f = (v) => `₹${Math.abs(v).toLocaleString("en-IN")}`;
   const totalPlayUpi = entries.reduce((s,e)=>s+(e.playUpi||0),0);
   const totalPlayCash = entries.reduce((s,e)=>s+(e.playCash||0),0);
+  const totalPlayBank = entries.reduce((s,e)=>s+(e.playBank||0),0);
   const totalSocksUpi = entries.reduce((s,e)=>s+(e.socksUpi||0),0);
   const totalSocksCash = entries.reduce((s,e)=>s+(e.socksCash||0),0);
+  const totalSocksBank = entries.reduce((s,e)=>s+(e.socksBank||0),0);
   const totalSocksAmt = entries.reduce((s,e)=>s+(e.socks||0),0);
   const socksCount = CONFIG.SOCKS_RATE > 0 ? Math.round(totalSocksAmt / CONFIG.SOCKS_RATE) : 0;
   const socksCost = socksCount * SOCKS_COST_PER_PIECE;
@@ -1082,7 +1101,7 @@ const PnLReport = ({entries, expenses, monthlyExpenses, month, year, onChangeMon
   const monthlyCatTotals = {};
   allMonthly.forEach(e => { monthlyCatTotals[e.category] = (monthlyCatTotals[e.category]||0) + (e.amount||0); });
   const totalMonthlyExp = allMonthly.reduce((s,e)=>s+(e.amount||0),0);
-  const totalIncome = totalPlayUpi + totalPlayCash + totalSocksUpi + totalSocksCash;
+  const totalIncome = totalPlayUpi + totalPlayCash + totalPlayBank + totalSocksUpi + totalSocksCash + totalSocksBank;
   const totalCosts = socksCost + totalCashExp + totalMonthlyExp;
   const profit = totalIncome - totalCosts;
 
@@ -1116,8 +1135,10 @@ const PnLReport = ({entries, expenses, monthlyExpenses, month, year, onChangeMon
               <tbody>
                 <tr><td>Play Income (UPI)</td><td style={{textAlign:"right",color:C.blue,fontWeight:700}}>{f(totalPlayUpi)}</td></tr>
                 <tr><td>Play Income (Cash)</td><td style={{textAlign:"right",color:C.green,fontWeight:700}}>{f(totalPlayCash)}</td></tr>
+                {totalPlayBank>0&&<tr><td>Play Income (Bank)</td><td style={{textAlign:"right",color:"#8b5cf6",fontWeight:700}}>{f(totalPlayBank)}</td></tr>}
                 <tr><td>Socks Income (UPI)</td><td style={{textAlign:"right",color:C.blue,fontWeight:700}}>{f(totalSocksUpi)}</td></tr>
                 <tr><td>Socks Income (Cash)</td><td style={{textAlign:"right",color:C.green,fontWeight:700}}>{f(totalSocksCash)}</td></tr>
+                {totalSocksBank>0&&<tr><td>Socks Income (Bank)</td><td style={{textAlign:"right",color:"#8b5cf6",fontWeight:700}}>{f(totalSocksBank)}</td></tr>}
                 <tr style={{fontWeight:800,borderTop:`2px solid ${C.border}`}}>
                   <td>Total Revenue</td>
                   <td style={{textAlign:"right",color:C.green}}>{f(totalIncome)}</td>
