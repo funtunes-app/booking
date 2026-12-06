@@ -192,15 +192,14 @@ function App() {
           },
           body:JSON.stringify({question:msg})
         });
-        if (!resp.ok) throw new Error("HTTP "+resp.status);
         const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "HTTP "+resp.status);
         if (data.error) throw new Error(data.error);
-        reply = data.reply || "I couldn't understand that. Try asking about today's entries or revenue.";
+        reply = String(data.reply || "");
+        if (!reply) throw new Error("Empty reply from agent");
       } catch(e) {
-        console.warn("Chat agent edge function failed:", e.message);
-        const today = new Date().toISOString().slice(0,10);
-        const ctx = {today, entries:todayEntries.map(e=>({name:e.customerName,date:e.date,amount:parseInt(e.amount)||0,socks:parseInt(e.socks)||0,numKids:parseInt(e.numKids)||1,playUpi:parseInt(e.playUpi)||0,playCash:parseInt(e.playCash)||0,socksUpi:parseInt(e.socksUpi)||0,socksCash:parseInt(e.socksCash)||0,timeIn:e.timeIn,timeOut:e.timeOut,mop:e.mop,entryType:e.entryType||"funzone"})), birthdays, question:msg};
-        reply = generateLocalReply(ctx);
+        console.warn("Chat agent failed:", e.message);
+        reply = "⚠️ Agent offline — " + e.message;
       }
       setChatMessages(prev => [...prev, {role:"agent", text:String(reply||"")}]);
     } catch(err) {
