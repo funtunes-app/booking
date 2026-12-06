@@ -193,10 +193,11 @@ function App() {
           body:JSON.stringify({question:msg})
         });
         const data = await resp.json();
+        console.log("Chat agent response:", JSON.stringify(data));
         if (!resp.ok) throw new Error(data.error || "HTTP "+resp.status);
         if (data.error) throw new Error(data.error);
         reply = String(data.reply || "");
-        if (!reply) throw new Error("Empty reply from agent");
+        if (!reply) throw new Error("Empty reply — raw: " + JSON.stringify(data).slice(0,200));
       } catch(e) {
         console.warn("Chat agent failed:", e.message);
         reply = "⚠️ Agent offline — " + e.message;
