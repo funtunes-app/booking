@@ -658,12 +658,10 @@ function App() {
         for (let k=0; k<form.numKids; k++) {
           const name = k===0 ? (form.customerName||"") : (kidNames[k]||form.customerName+" - Kid "+(k+1));
           const dob = k===0 ? (form.dob||"") : ((form.dobs&&form.dobs[k])||"");
-          const kidPU = Math.round(pay.playUpi/form.numKids);
-          const kidPC = Math.round(pay.playCash/form.numKids);
           const entry = {...form, mop:k===0?entryMop:playMopStr, socksMop:k===0?socksMopStr:"", entryType, timeIn:form.timeIn, timeOut:timeOut,
             customerName:name, dob:dob, amount:k===0?entryAmt:0, numKids:1,
             socks: k===0 ? socksCharge : 0,
-            playUpi:kidPU, playCash:kidPC,
+            playUpi: k===0 ? pay.playUpi : 0, playCash: k===0 ? pay.playCash : 0,
             socksUpi: k===0 ? pay.socksUpi : 0, socksCash: k===0 ? pay.socksCash : 0};
           const res = await api.addEntry(entry);
           if(res.success) ok++;
