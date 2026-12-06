@@ -576,18 +576,15 @@ function App() {
   function computePaymentCols() {
     const playAmt=parseInt(form.amount)||0;
     let pu=0,pc=0,su=0,sc=0;
-    let pb=0,sb=0;
     if(form.playMop==="UPI") pu=playAmt;
     else if(form.playMop==="Cash") pc=playAmt;
-    else if(form.playMop==="Bank") pb=playAmt;
     else if(form.playMop==="UPI + Cash"){pu=parseInt(form.playUpiAmount)||0;pc=parseInt(form.playCashAmount)||0;}
     if(socksCharge>0){
       if(form.socksMop==="UPI") su=socksCharge;
       else if(form.socksMop==="Cash") sc=socksCharge;
-      else if(form.socksMop==="Bank") sb=socksCharge;
       else if(form.socksMop==="UPI + Cash"){su=parseInt(form.socksUpiAmount)||0;sc=parseInt(form.socksCashAmount)||0;}
     }
-    return {playUpi:pu,playCash:pc,playBank:pb,socksUpi:su,socksCash:sc,socksBank:sb};
+    return {playUpi:pu,playCash:pc,socksUpi:su,socksCash:sc};
   }
 
   async function submitEntry() {
@@ -642,7 +639,7 @@ function App() {
           hours: isBirthday ? "0" : form.hours,
           date: form.date,
           amount:entryAmt, numKids:1, socks: isBirthday ? 0 : socksCharge,
-          playUpi:pay.playUpi, playCash:pay.playCash, playBank:pay.playBank, socksUpi: isBirthday ? 0 : pay.socksUpi, socksCash: isBirthday ? 0 : pay.socksCash, socksBank: isBirthday ? 0 : pay.socksBank};
+          playUpi:pay.playUpi, playCash:pay.playCash, socksUpi: isBirthday ? 0 : pay.socksUpi, socksCash: isBirthday ? 0 : pay.socksCash};
         const res = await api.addEntry(entry);
         if(res.success) {
           if (isBirthday && form.dob) {
@@ -663,12 +660,11 @@ function App() {
           const dob = k===0 ? (form.dob||"") : ((form.dobs&&form.dobs[k])||"");
           const kidPU = Math.round(pay.playUpi/form.numKids);
           const kidPC = Math.round(pay.playCash/form.numKids);
-          const kidPB = Math.round(pay.playBank/form.numKids);
           const entry = {...form, mop:k===0?entryMop:playMopStr, socksMop:k===0?socksMopStr:"", entryType, timeIn:form.timeIn, timeOut:timeOut,
             customerName:name, dob:dob, amount:k===0?entryAmt:0, numKids:1,
             socks: k===0 ? socksCharge : 0,
-            playUpi:kidPU, playCash:kidPC, playBank:kidPB,
-            socksUpi: k===0 ? pay.socksUpi : 0, socksCash: k===0 ? pay.socksCash : 0, socksBank: k===0 ? pay.socksBank : 0};
+            playUpi:kidPU, playCash:kidPC,
+            socksUpi: k===0 ? pay.socksUpi : 0, socksCash: k===0 ? pay.socksCash : 0};
           const res = await api.addEntry(entry);
           if(res.success) ok++;
         }
@@ -715,9 +711,8 @@ function App() {
     const amt = String(rawAmt != null && rawAmt !== "" ? rawAmt : 300);
 
     let editPlayMop=CONFIG.DEFAULT_MOP, editPlayUpi="", editPlayCash="";
-    const pu=parseInt(entry.playUpi)||0, pc=parseInt(entry.playCash)||0, pbn=parseInt(entry.playBank)||0;
+    const pu=parseInt(entry.playUpi)||0, pc=parseInt(entry.playCash)||0;
     if(pu>0&&pc>0){editPlayMop="UPI + Cash";editPlayUpi=String(pu);editPlayCash=String(pc);}
-    else if(pbn>0) editPlayMop="Bank";
     else if(pc>0) editPlayMop="Cash";
     else if(pu>0) editPlayMop="UPI";
     else {
@@ -729,9 +724,8 @@ function App() {
 
     let editSocksMop=CONFIG.DEFAULT_MOP, editSocksUpi="", editSocksCash="";
     if(socksTotal>0){
-      const su=parseInt(entry.socksUpi)||0, sc2=parseInt(entry.socksCash)||0, sbn=parseInt(entry.socksBank)||0;
+      const su=parseInt(entry.socksUpi)||0, sc2=parseInt(entry.socksCash)||0;
       if(su>0&&sc2>0){editSocksMop="UPI + Cash";editSocksUpi=String(su);editSocksCash=String(sc2);}
-      else if(sbn>0) editSocksMop="Bank";
       else if(sc2>0) editSocksMop="Cash";
       else if(su>0) editSocksMop="UPI";
       else {
@@ -1097,7 +1091,6 @@ function App() {
               const mop = (e.mop||e["MOP"]||"").toLowerCase();
               if (entryMopFilter === "upi" && !mop.includes("upi")) return false;
               if (entryMopFilter === "cash" && !mop.includes("cash")) return false;
-              if (entryMopFilter === "bank" && !mop.includes("bank")) return false;
               if (entryMopFilter === "pass" && !mop.includes("pass")) return false;
               if (entryMopFilter === "bday" && (e.entryType||e["Entry Type"]||"funzone") !== "birthday") return false;
               if (entryMopFilter === "unpaid") {
@@ -1315,7 +1308,7 @@ function App() {
                 </div>
 
                 <div className="ft-mop-chips">
-                  {[{v:"all",l:"All"},{v:"upi",l:"UPI"},{v:"cash",l:"Cash"},{v:"bank",l:"Bank"},{v:"pass",l:"Pass"},{v:"bday",l:"Bday"},{v:"unpaid",l:"Unpaid"}].map(f => (
+                  {[{v:"all",l:"All"},{v:"upi",l:"UPI"},{v:"cash",l:"Cash"},{v:"pass",l:"Pass"},{v:"bday",l:"Bday"},{v:"unpaid",l:"Unpaid"}].map(f => (
                     <button key={f.v} className={`ft-chip${entryMopFilter===f.v?" ft-chip--active":""}`}
                       onClick={()=>setEntryMopFilter(f.v)}>{f.l}</button>
                   ))}
@@ -1949,7 +1942,7 @@ function App() {
                   {(parseInt(form.amount)||0) > 0 && <div className="ft-inline-row" style={{marginTop:8}}>
                     <span className="ft-inline-label">Paid via</span>
                     <div className="ft-pay-chips ft-pay-chips--inline">
-                      {[{value:"UPI",label:"UPI"},{value:"Cash",label:"Cash"},{value:"Bank",label:"Bank"},{value:"UPI + Cash",label:"UPI + Cash"}].map(o=>(
+                      {[{value:"UPI",label:"UPI"},{value:"Cash",label:"Cash"},{value:"UPI + Cash",label:"UPI + Cash"}].map(o=>(
                         <button key={o.value} type="button" className={`ft-pay-chip${form.playMop===o.value?" is-active":""}`}
                           onClick={()=>{
                             set("playMop",o.value);
@@ -2024,7 +2017,7 @@ function App() {
                     <div className="ft-inline-row" style={{marginTop:8}}>
                       <span className="ft-inline-label">Paid via</span>
                       <div className="ft-pay-chips ft-pay-chips--inline">
-                        {[{value:"UPI",label:"UPI"},{value:"Cash",label:"Cash"},{value:"Bank",label:"Bank"},{value:"UPI + Cash",label:"UPI + Cash"}].map(o=>(
+                        {[{value:"UPI",label:"UPI"},{value:"Cash",label:"Cash"},{value:"UPI + Cash",label:"UPI + Cash"}].map(o=>(
                           <button key={o.value} type="button" className={`ft-pay-chip${form.socksMop===o.value?" is-active":""}`}
                             onClick={()=>{
                               set("socksMop",o.value);
