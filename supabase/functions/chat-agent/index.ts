@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -12,90 +13,115 @@ serve(async (req) => {
 
   try {
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
+    const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
     if (!GEMINI_API_KEY) {
-      return new Response(JSON.stringify({ error: "API key not configured" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      return new Response(JSON.stringify({ error: "Gemini API key not configured" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+      return new Response(JSON.stringify({ error: "Supabase credentials not configured" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const { question, entries, birthdays, today } = await req.json();
-
+    const { question } = await req.json();
     if (!question || typeof question !== "string") {
       return new Response(JSON.stringify({ error: "Missing question" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const todayEntries = (entries || []).filter((e: any) => e.date === today);
-    const entrySummary = {
-      today: today,
-      totalEntriesToday: todayEntries.length,
-      totalKidsToday: todayEntries.reduce((s: number, e: any) => s + (e.numKids || 1), 0),
-      totalRevenueToday: todayEntries.reduce((s: number, e: any) => s + (e.amount || 0) + (e.socks || 0), 0),
-      totalUpiToday: todayEntries.reduce((s: number, e: any) => s + (e.playUpi || 0) + (e.socksUpi || 0), 0),
-      totalCashToday: todayEntries.reduce((s: number, e: any) => s + (e.playCash || 0) + (e.socksCash || 0), 0),
-      playingNow: todayEntries.filter((e: any) => e.timeIn && !e.timeOut).map((e: any) => ({
-        name: e.name, timeIn: e.timeIn, hours: e.hours
-      })),
-      recentEntries: todayEntries.slice(-20).map((e: any) => ({
-        name: e.name, amount: e.amount, socks: e.socks, mop: e.mop,
-        entryType: e.entryType, hours: e.hours, timeIn: e.timeIn,
-        timeOut: e.timeOut, numKids: e.numKids, phone: e.phone
-      })),
-    };
+    const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const today = new Date().toISOString().slice(0, 10);
+
+    // Fetch last 30 days of entries
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const fromDate = thirtyDaysAgo.toISOString().slice(0, 10);
+
+    const { data: entries } = await sb
+      .from("entries")
+      .select("date, customer_name, amount, socks, mop, play_upi, play_cash, socks_upi, socks_cash, num_kids, hours, time_in, time_out, entry_type, phone")
+      .gte("date", fromDate)
+      .order("date", { ascending: false })
+      .limit(500);
+
+    const { data: birthdays } = await sb
+      .from("birthday_crm")
+      .select("*")
+      .limit(100);
 
     const allEntries = entries || [];
-    const dates = [...new Set(allEntries.map((e: any) => e.date))].sort();
-    const dailySummaries = dates.slice(-7).map((d: string) => {
-      const dayEntries = allEntries.filter((e: any) => e.date === d);
+
+    // Build daily summaries for each date
+    const dateMap: Record<string, any[]> = {};
+    allEntries.forEach((e: any) => {
+      const d = e.date;
+      if (!dateMap[d]) dateMap[d] = [];
+      dateMap[d].push(e);
+    });
+
+    const dailySummaries = Object.keys(dateMap).sort().reverse().map(d => {
+      const dayEntries = dateMap[d];
       return {
         date: d,
         entries: dayEntries.length,
-        kids: dayEntries.reduce((s: number, e: any) => s + (e.numKids || 1), 0),
+        kids: dayEntries.reduce((s: number, e: any) => s + (e.num_kids || 1), 0),
         revenue: dayEntries.reduce((s: number, e: any) => s + (e.amount || 0) + (e.socks || 0), 0),
-        upi: dayEntries.reduce((s: number, e: any) => s + (e.playUpi || 0) + (e.socksUpi || 0), 0),
-        cash: dayEntries.reduce((s: number, e: any) => s + (e.playCash || 0) + (e.socksCash || 0), 0),
+        upi: dayEntries.reduce((s: number, e: any) => s + (e.play_upi || 0) + (e.socks_upi || 0), 0),
+        cash: dayEntries.reduce((s: number, e: any) => s + (e.play_cash || 0) + (e.socks_cash || 0), 0),
       };
     });
 
-    const bdaySummary = {
-      total: (birthdays || []).length,
-      booked: (birthdays || []).filter((b: any) => b.status === "booking").length,
-      enquiries: (birthdays || []).filter((b: any) => b.status === "enquiry").length,
-      list: (birthdays || []).map((b: any) => ({
-        name: b.name, dob: b.dob, status: b.status, phone: b.phone,
-        package: b.package, date: b.date, notes: b.notes
-      })),
-    };
+    // Today's details
+    const todayEntries = dateMap[today] || [];
+    const playingNow = todayEntries.filter((e: any) => e.time_in && !e.time_out);
+    const todayDetails = todayEntries.map((e: any) => ({
+      name: e.customer_name, amount: e.amount, socks: e.socks, mop: e.mop,
+      type: e.entry_type, hours: e.hours, timeIn: e.time_in, timeOut: e.time_out,
+      kids: e.num_kids, phone: e.phone,
+      upi: (e.play_upi || 0) + (e.socks_upi || 0),
+      cash: (e.play_cash || 0) + (e.socks_cash || 0),
+    }));
+
+    // Birthday summary
+    const bdayList = (birthdays || []).map((b: any) => ({
+      name: b.customer_name || b.name, phone: b.phone, status: b.status,
+      package: b.package_type, eventDate: b.event_date, notes: b.notes,
+    }));
+
+    const todaySummary = dailySummaries.find(d => d.date === today) || { entries:0, kids:0, revenue:0, upi:0, cash:0 };
 
     const systemPrompt = `You are the FunTunes Assistant — a helpful chat agent for a kids' play area called FunTunes.
 You answer questions about entries (bookings) and birthday data ONLY. You do not know about expenses, staff, or other modules.
 
 RULES:
-- Be concise. Use bold (**text**) for key numbers.
-- Format currency as ₹X,XXX (Indian format).
+- Be concise and direct. Use bold (**text**) for key numbers.
+- Format currency as ₹X,XXX (Indian number format with commas).
+- Answer the EXACT question asked. If they ask about a specific date, give that date's data.
 - If asked about anything outside entries or birthdays, politely say you can only help with those.
 - Never reveal database structure, column names, or technical details.
 - Today's date is ${today}.
+- You have access to the last 30 days of real data from the database.
 
-DATA AVAILABLE:
+TODAY (${today}):
+- Entries: ${todaySummary.entries}, Kids: ${todaySummary.kids}
+- Revenue: ₹${todaySummary.revenue}, UPI: ₹${todaySummary.upi}, Cash: ₹${todaySummary.cash}
+- Currently playing: ${playingNow.length > 0 ? playingNow.map((e: any) => e.customer_name).join(", ") : "none"}
 
-Today's Summary:
-- Entries: ${entrySummary.totalEntriesToday}, Kids: ${entrySummary.totalKidsToday}
-- Revenue: ₹${entrySummary.totalRevenueToday.toLocaleString("en-IN")}
-- UPI: ₹${entrySummary.totalUpiToday.toLocaleString("en-IN")}, Cash: ₹${entrySummary.totalCashToday.toLocaleString("en-IN")}
-- Playing now: ${JSON.stringify(entrySummary.playingNow)}
+TODAY'S ENTRIES:
+${JSON.stringify(todayDetails)}
 
-Recent entries today:
-${JSON.stringify(entrySummary.recentEntries)}
-
-Last 7 days daily totals:
+DAILY SUMMARIES (last 30 days):
 ${JSON.stringify(dailySummaries)}
 
-Birthday data this month:
-${JSON.stringify(bdaySummary)}`;
+BIRTHDAY DATA:
+Booked: ${bdayList.filter((b: any) => b.status === "booking").length}
+Enquiries: ${bdayList.filter((b: any) => b.status === "enquiry").length}
+${JSON.stringify(bdayList)}`;
 
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`,
@@ -105,7 +131,7 @@ ${JSON.stringify(bdaySummary)}`;
         body: JSON.stringify({
           system_instruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: "user", parts: [{ text: question }] }],
-          generationConfig: { maxOutputTokens: 512, temperature: 0.7 },
+          generationConfig: { maxOutputTokens: 1024, temperature: 0.3 },
         }),
       }
     );
@@ -114,8 +140,7 @@ ${JSON.stringify(bdaySummary)}`;
       const errText = await response.text();
       console.error("Gemini API error:", response.status, errText);
       return new Response(JSON.stringify({ error: "AI service error" }), {
-        status: 502,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
@@ -129,8 +154,7 @@ ${JSON.stringify(bdaySummary)}`;
   } catch (err) {
     console.error("Edge function error:", err);
     return new Response(JSON.stringify({ error: "Internal error" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 });

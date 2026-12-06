@@ -181,20 +181,6 @@ function App() {
     setChatLoading(true);
     setTimeout(() => chatEndRef.current?.scrollIntoView({behavior:"smooth"}), 50);
     try {
-      const today = new Date().toISOString().slice(0,10);
-      const entriesData = todayEntries.map(e => ({
-        name:e.customerName, date:e.date, amount:parseInt(e.amount)||0, socks:parseInt(e.socks)||0,
-        mop:e.mop, entryType:e.entryType||"funzone", hours:e.hours,
-        playUpi:parseInt(e.playUpi)||0, playCash:parseInt(e.playCash)||0,
-        socksUpi:parseInt(e.socksUpi)||0, socksCash:parseInt(e.socksCash)||0,
-        timeIn:e.timeIn, timeOut:e.timeOut, phone:e.phone, numKids:parseInt(e.numKids)||1
-      }));
-      const bdayData = birthdays.map(b => ({
-        name:b.customerName||b.customer_name, dob:b.dob, status:b.status,
-        phone:b.phone, package:b.package_type||b.packageType, date:b.eventDate||b.event_date,
-        notes:b.notes
-      }));
-      const context = {today, entries:entriesData, birthdays:bdayData, question:msg};
       let reply;
       try {
         const resp = await fetch(CONFIG.CHAT_FUNCTION_URL, {
@@ -204,15 +190,17 @@ function App() {
             "apikey":CONFIG.SUPABASE_KEY,
             "Authorization":"Bearer "+CONFIG.SUPABASE_KEY
           },
-          body:JSON.stringify(context)
+          body:JSON.stringify({question:msg})
         });
         if (!resp.ok) throw new Error("HTTP "+resp.status);
         const data = await resp.json();
         if (data.error) throw new Error(data.error);
-        reply = data.reply || generateLocalReply(context);
+        reply = data.reply;
       } catch(e) {
         console.warn("Chat agent edge function failed:", e.message);
-        reply = generateLocalReply(context);
+        const today = new Date().toISOString().slice(0,10);
+        const ctx = {today, entries:todayEntries.map(e=>({name:e.customerName,date:e.date,amount:parseInt(e.amount)||0,socks:parseInt(e.socks)||0,numKids:parseInt(e.numKids)||1,playUpi:parseInt(e.playUpi)||0,playCash:parseInt(e.playCash)||0,socksUpi:parseInt(e.socksUpi)||0,socksCash:parseInt(e.socksCash)||0,timeIn:e.timeIn,timeOut:e.timeOut,mop:e.mop,entryType:e.entryType||"funzone"})), birthdays, question:msg};
+        reply = generateLocalReply(ctx);
       }
       setChatMessages(prev => [...prev, {role:"agent", text:reply}]);
     } catch(err) {
