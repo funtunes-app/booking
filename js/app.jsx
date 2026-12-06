@@ -1437,7 +1437,44 @@ function App() {
         })()}
 
         {/* ══════════ CASH REGISTER ══════════ */}
-        {screen === "home" && section === "cash-register" && (
+        {screen === "home" && section === "cash-register" && (() => {
+          const fd = new Date(filterDate+"T00:00:00");
+          const monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+          const monthLabel = monthNames[fd.getMonth()] + " " + fd.getFullYear();
+          const dayShort = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+          const monShort = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+          const dayLabel = `${dayShort[fd.getDay()]}, ${fd.getDate()} ${monShort[fd.getMonth()]} ${fd.getFullYear()}`;
+
+          function localDateStr(d) {
+            return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+          }
+          function prevMonth() {
+            const d = new Date(fd); d.setMonth(d.getMonth()-1);
+            const v = localDateStr(d);
+            setFilterDate(v); setCalMode("month"); fetchEntries(v,"month");
+          }
+          function nextMonth() {
+            const d = new Date(fd); d.setMonth(d.getMonth()+1);
+            const v = localDateStr(d);
+            setFilterDate(v); setCalMode("month"); fetchEntries(v,"month");
+          }
+          function prevDay() {
+            const d = new Date(fd); d.setDate(d.getDate()-1);
+            const v = localDateStr(d);
+            setFilterDate(v); fetchEntries(v,"day");
+          }
+          function nextDay() {
+            const d = new Date(fd); d.setDate(d.getDate()+1);
+            const v = localDateStr(d);
+            setFilterDate(v); fetchEntries(v,"day");
+          }
+          function openCalPicker() {
+            setCalPickerMonth({y:fd.getFullYear(),m:fd.getMonth()});
+            setCalPickerRangeField(null);
+            setCalPickerOpen(true);
+          }
+
+          return (
           <div className="ft-page">
             <div className="ft-header">
               <div>
@@ -1451,22 +1488,106 @@ function App() {
             {!cashUnlocked
               ? <PasswordGate onUnlock={()=>setCashUnlocked(true)} onCancel={()=>switchSection("home")} note="Enter admin PIN to access Cash Register" />
               : <>
-                <div style={{marginBottom:16}}>
-                  <CalendarFilter mode={calMode} date={filterDate}
-                    rangeStart={rangeStart} rangeEnd={rangeEnd}
-                    onModeChange={onCalModeChange} onDateChange={onCalDateChange}
-                    onRangeChange={onCalRangeChange} onToday={onCalToday} />
-                  <div style={{display:"flex",alignItems:"center",gap:8,marginTop:8,padding:"0 22px"}}>
-                    {!loading && <span style={{fontSize:12,color:C.textLight}}>{todayEntries.length} entries</span>}
-                    <button className="ft-chip" onClick={()=>setExpensePopup({date:filterDate,amount:"",description:"",category:"misc"})}>+ Expense</button>
-                    <button className="ft-chip" onClick={()=>fetchEntries()} disabled={loading}>Refresh</button>
+                {/* Calendar picker popup */}
+                {calPickerOpen && calPickerMonth && (() => {
+                  const cpm = calPickerMonth;
+                  const todayStr = (() => { const n=new Date(); return n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0"); })();
+                  const daysInMonth = new Date(cpm.y, cpm.m+1, 0).getDate();
+                  const firstDow = new Date(cpm.y, cpm.m, 1).getDay();
+                  const cells = [];
+                  for (let i=0; i<firstDow; i++) cells.push(null);
+                  for (let d=1; d<=daysInMonth; d++) cells.push(d);
+                  const cpMonthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+                  const selStr = filterDate;
+                  return (
+                    <div className="ft-calpick-overlay" onClick={()=>setCalPickerOpen(false)}>
+                      <div className="ft-calpick" onClick={e=>e.stopPropagation()}>
+                        <div className="ft-calpick-header">
+                          <button type="button" className="ft-calpick-arrow" onClick={()=>setCalPickerMonth(p=>{let m=p.m-1,y=p.y;if(m<0){m=11;y--;}return{y,m};})}>
+                            <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 1L1 6l5 5"/></svg>
+                          </button>
+                          <span className="ft-calpick-title">{cpMonthNames[cpm.m]} {cpm.y}</span>
+                          <button type="button" className="ft-calpick-arrow" onClick={()=>setCalPickerMonth(p=>{let m=p.m+1,y=p.y;if(m>11){m=0;y++;}return{y,m};})}>
+                            <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 1l5 5-5 5"/></svg>
+                          </button>
+                        </div>
+                        <div className="ft-calpick-dow">
+                          {["S","M","T","W","T","F","S"].map((d,i)=><span key={i}>{d}</span>)}
+                        </div>
+                        <div className="ft-calpick-grid">
+                          {cells.map((day,i) => {
+                            if (!day) return <span key={i} className="ft-calpick-empty"/>;
+                            const ds = cpm.y+"-"+String(cpm.m+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+                            const isToday = ds===todayStr;
+                            const isSel = ds===selStr;
+                            let cls = "ft-calpick-day";
+                            if (isSel) cls += " is-selected";
+                            if (isToday) cls += " is-today";
+                            return <button key={i} type="button" className={cls} onClick={()=>{
+                              setFilterDate(ds); setCalPickerOpen(false);
+                              if(calMode==="month") fetchEntries(ds,"month");
+                              else { setCalMode("day"); fetchEntries(ds,"day"); }
+                            }}>{day}</button>;
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div className="ft-filters" style={{marginBottom:12}}>
+                  <div className="ft-filters-top">
+                    <div className="ft-seg">
+                      {[{v:"day",l:"Day"},{v:"month",l:"Month"}].map(t => (
+                        <button key={t.v} className={`ft-seg-item${calMode===t.v?" ft-seg-item--active":""}`}
+                          onClick={() => onCalModeChange(t.v)}>{t.l}</button>
+                      ))}
+                    </div>
+
+                    {calMode === "month" && (
+                      <div className="ft-date-nav">
+                        <button className="ft-date-nav-btn" onClick={prevMonth}>
+                          <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 1L1 6l5 5"/></svg>
+                        </button>
+                        <span className="ft-date-nav-label ft-date-nav-label--click" onClick={openCalPicker}>{monthLabel}</span>
+                        <button className="ft-date-nav-btn" onClick={nextMonth}>
+                          <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M1 1l5 5-5 5"/></svg>
+                        </button>
+                      </div>
+                    )}
+                    {calMode === "day" && (
+                      <div className="ft-date-nav">
+                        <button className="ft-date-nav-btn" onClick={prevDay}>
+                          <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 1L1 6l5 5"/></svg>
+                        </button>
+                        <span className="ft-date-nav-label ft-date-nav-label--click" onClick={openCalPicker}>{dayLabel}</span>
+                        <button className="ft-date-nav-btn" onClick={nextDay}>
+                          <svg width="7" height="12" viewBox="0 0 7 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M1 1l5 5-5 5"/></svg>
+                        </button>
+                      </div>
+                    )}
+
+                    <button className="ft-today-btn" onClick={onCalToday} title="Jump to today">
+                      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="14" height="14" rx="2"/><path d="M3 8h14"/><path d="M7 2v4M13 2v4"/><circle cx="10" cy="13" r="1.5" fill="currentColor" stroke="none"/></svg>
+                    </button>
+
+                    <div className="ft-stat-boxes">
+                      <div className="ft-stat-box">
+                        <span className="ft-stat-val">{todayEntries.length}</span>
+                        <span className="ft-stat-lbl">entries</span>
+                      </div>
+                      <button className="ft-chip" onClick={()=>setExpensePopup({date:filterDate,amount:"",description:"",category:"misc"})}>+ Expense</button>
+                      <button className="ft-chip" onClick={()=>fetchEntries()} disabled={loading}>Refresh</button>
+                    </div>
                   </div>
                 </div>
+
                 {loading ? <div className="ft-empty"><Spinner size={24} /><div style={{marginTop:10}}>Loading...</div></div>
                   : <div className="ft-section-pad"><StatsDashboard entries={todayEntries} expenses={expenses} onDeleteExpense={handleDeleteExpense} /></div>}
               </>}
           </div>
-        )}
+          );
+        })()}
 
         {/* ══════════ PROFIT / LOSS ══════════ */}
         {screen === "home" && section === "expenses" && (
