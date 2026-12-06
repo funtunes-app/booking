@@ -198,12 +198,20 @@ function App() {
       let reply;
       try {
         const resp = await fetch(CONFIG.CHAT_FUNCTION_URL, {
-          method:"POST", headers:{"Content-Type":"application/json","apikey":CONFIG.SUPABASE_KEY},
+          method:"POST",
+          headers:{
+            "Content-Type":"application/json",
+            "apikey":CONFIG.SUPABASE_KEY,
+            "Authorization":"Bearer "+CONFIG.SUPABASE_KEY
+          },
           body:JSON.stringify(context)
         });
+        if (!resp.ok) throw new Error("HTTP "+resp.status);
         const data = await resp.json();
+        if (data.error) throw new Error(data.error);
         reply = data.reply || generateLocalReply(context);
       } catch(e) {
+        console.warn("Chat agent edge function failed:", e.message);
         reply = generateLocalReply(context);
       }
       setChatMessages(prev => [...prev, {role:"agent", text:reply}]);
