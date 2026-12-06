@@ -195,9 +195,17 @@ function App() {
         notes:b.notes
       }));
       const context = {today, entries:entriesData, birthdays:bdayData, question:msg};
-      // Placeholder: in production this calls the Supabase Edge Function → Claude API
-      // For now, respond with a local stub that shows the UI works
-      const reply = generateLocalReply(context);
+      let reply;
+      try {
+        const resp = await fetch(CONFIG.CHAT_FUNCTION_URL, {
+          method:"POST", headers:{"Content-Type":"application/json","apikey":CONFIG.SUPABASE_KEY},
+          body:JSON.stringify(context)
+        });
+        const data = await resp.json();
+        reply = data.reply || generateLocalReply(context);
+      } catch(e) {
+        reply = generateLocalReply(context);
+      }
       setChatMessages(prev => [...prev, {role:"agent", text:reply}]);
     } catch(err) {
       setChatMessages(prev => [...prev, {role:"agent", text:"Sorry, something went wrong. Please try again."}]);

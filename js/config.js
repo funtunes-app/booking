@@ -55,6 +55,9 @@ var CONFIG = {
   // Default payment mode
   DEFAULT_MOP: "UPI",
 
+  // Chat agent edge function
+  CHAT_FUNCTION_URL: "https://gsdthdubpvqhlzwagaye.supabase.co/functions/v1/chat-agent",
+
   // Unlimited pass options
   PASS_TYPES: [
     { key: "10_hours", label: "10 Hours", amount: 2500, hours: 10, durationDays: 30 },
