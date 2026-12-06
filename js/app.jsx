@@ -193,11 +193,10 @@ function App() {
           body:JSON.stringify({question:msg})
         });
         const data = await resp.json();
-        console.log("Chat agent response:", JSON.stringify(data));
         if (!resp.ok) throw new Error(data.error || "HTTP "+resp.status);
         if (data.error) throw new Error(data.error);
         reply = String(data.reply || "");
-        if (!reply) throw new Error("Empty reply — raw: " + JSON.stringify(data).slice(0,200));
+        if (!reply) throw new Error("Empty reply from agent");
       } catch(e) {
         console.warn("Chat agent failed:", e.message);
         reply = "⚠️ Agent offline — " + e.message;
@@ -210,35 +209,6 @@ function App() {
     setTimeout(() => chatEndRef.current?.scrollIntoView({behavior:"smooth"}), 50);
   }
 
-  function generateLocalReply(ctx) {
-    const q = ctx.question.toLowerCase();
-    const todayEntries = ctx.entries.filter(e => e.date === ctx.today);
-    const todayRev = todayEntries.reduce((s,e) => s + e.amount + e.socks, 0);
-    const todayUpi = todayEntries.reduce((s,e) => s + e.playUpi + e.socksUpi, 0);
-    const todayCash = todayEntries.reduce((s,e) => s + e.playCash + e.socksCash, 0);
-    const todayKids = todayEntries.reduce((s,e) => s + e.numKids, 0);
-    const playing = todayEntries.filter(e => e.timeIn && !e.timeOut);
-
-    if (q.includes("how many") && (q.includes("kid") || q.includes("entr"))) {
-      return `Today has **${todayKids} kids** across **${todayEntries.length} entries**.`;
-    }
-    if (q.includes("revenue") || q.includes("total") || q.includes("earning") || q.includes("collection")) {
-      return `Today's total: **₹${todayRev.toLocaleString("en-IN")}**\nUPI: ₹${todayUpi.toLocaleString("en-IN")} · Cash: ₹${todayCash.toLocaleString("en-IN")}`;
-    }
-    if (q.includes("playing") || q.includes("active")) {
-      if (!playing.length) return "No kids are playing right now.";
-      return `**${playing.length} kids** playing now:\n` + playing.map(e => `• ${e.name}`).join("\n");
-    }
-    if (q.includes("birthday") || q.includes("bday")) {
-      const booked = ctx.birthdays.filter(b => b.status === "booking");
-      const upcoming = ctx.birthdays.filter(b => b.status === "enquiry");
-      return `**${booked.length} birthdays** booked this month, **${upcoming.length} enquiries** pending.`;
-    }
-    if (q.includes("upi") && q.includes("cash")) {
-      return `Today's breakdown:\nUPI: **₹${todayUpi.toLocaleString("en-IN")}** · Cash: **₹${todayCash.toLocaleString("en-IN")}**\nTotal: ₹${todayRev.toLocaleString("en-IN")}`;
-    }
-    return `I can help with entries and birthday data! Try asking:\n• "How many kids today?"\n• "Today's revenue"\n• "Who's playing now?"\n• "Birthday bookings this month"`;
-  }
 
   useEffect(() => {
     fetchEntries();
@@ -2388,10 +2358,10 @@ function App() {
                 </div>
                 <div className="ft-chat-empty-text">Ask me about today's entries, revenue, or birthday bookings</div>
                 <div className="ft-chat-chips">
-                  <button className="ft-chat-chip" onClick={()=>handleChatSend("How many kids today?")}>Kids today</button>
-                  <button className="ft-chat-chip" onClick={()=>handleChatSend("Today's revenue")}>Revenue</button>
+                  <button className="ft-chat-chip" onClick={()=>handleChatSend("Today's revenue breakdown")}>Revenue</button>
                   <button className="ft-chat-chip" onClick={()=>handleChatSend("Who's playing now?")}>Playing now</button>
-                  <button className="ft-chat-chip" onClick={()=>handleChatSend("Birthday bookings this month")}>Birthdays</button>
+                  <button className="ft-chat-chip" onClick={()=>handleChatSend("This month's expenses")}>Expenses</button>
+                  <button className="ft-chat-chip" onClick={()=>handleChatSend("Staff attendance today")}>Staff</button>
                 </div>
               </div>
             )}
