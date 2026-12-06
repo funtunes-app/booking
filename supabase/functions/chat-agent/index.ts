@@ -141,14 +141,26 @@ ${JSON.stringify(bdayList)}`;
     if (!response.ok) {
       const errText = await response.text();
       console.error("Gemini API error:", response.status, errText);
-      return new Response(JSON.stringify({ error: "AI service error" }), {
+      return new Response(JSON.stringify({ error: "Gemini error: " + response.status }), {
         status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     const data = await response.json();
-    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text
-      || "Sorry, I couldn't generate a response.";
+    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text;
+
+    if (!reply) {
+      const blocked = data.candidates?.[0]?.finishReason;
+      const promptFb = data.promptFeedback?.blockReason;
+      console.error("Gemini empty reply:", JSON.stringify({ blocked, promptFb, candidates: data.candidates?.length }));
+      return new Response(JSON.stringify({
+        error: promptFb ? "Blocked by safety filter: " + promptFb
+          : blocked && blocked !== "STOP" ? "Gemini blocked: " + blocked
+          : "Gemini returned empty response"
+      }), {
+        status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     return new Response(JSON.stringify({ reply }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
