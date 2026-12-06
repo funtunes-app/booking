@@ -112,6 +112,11 @@ function App() {
   const [buyPassType, setBuyPassType] = useState(null);
   const [passPopup, setPassPopup] = useState(null);
   const [passSaving, setPassSaving] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const chatEndRef = useRef(null);
   const containerRef = useRef(null);
   const lastLookedUpPhone = useRef("");
 
@@ -167,6 +172,69 @@ function App() {
   }, []);
 
   const showToastMsg = (msg, type) => { setToast({msg, type:type||"info"}); setTimeout(()=>setToast(null), 3000); };
+
+  async function handleChatSend(text) {
+    const msg = (text || chatInput).trim();
+    if (!msg || chatLoading) return;
+    setChatInput("");
+    setChatMessages(prev => [...prev, {role:"user", text:msg}]);
+    setChatLoading(true);
+    setTimeout(() => chatEndRef.current?.scrollIntoView({behavior:"smooth"}), 50);
+    try {
+      const today = new Date().toISOString().slice(0,10);
+      const entriesData = entries.map(e => ({
+        name:e.customerName, date:e.date, amount:parseInt(e.amount)||0, socks:parseInt(e.socks)||0,
+        mop:e.mop, entryType:e.entryType||"funzone", hours:e.hours,
+        playUpi:parseInt(e.playUpi)||0, playCash:parseInt(e.playCash)||0,
+        socksUpi:parseInt(e.socksUpi)||0, socksCash:parseInt(e.socksCash)||0,
+        timeIn:e.timeIn, timeOut:e.timeOut, phone:e.phone, numKids:parseInt(e.numKids)||1
+      }));
+      const bdayData = birthdays.map(b => ({
+        name:b.customerName||b.customer_name, dob:b.dob, status:b.status,
+        phone:b.phone, package:b.package_type||b.packageType, date:b.eventDate||b.event_date,
+        notes:b.notes
+      }));
+      const context = {today, entries:entriesData, birthdays:bdayData, question:msg};
+      // Placeholder: in production this calls the Supabase Edge Function → Claude API
+      // For now, respond with a local stub that shows the UI works
+      const reply = generateLocalReply(context);
+      setChatMessages(prev => [...prev, {role:"agent", text:reply}]);
+    } catch(err) {
+      setChatMessages(prev => [...prev, {role:"agent", text:"Sorry, something went wrong. Please try again."}]);
+    }
+    setChatLoading(false);
+    setTimeout(() => chatEndRef.current?.scrollIntoView({behavior:"smooth"}), 50);
+  }
+
+  function generateLocalReply(ctx) {
+    const q = ctx.question.toLowerCase();
+    const todayEntries = ctx.entries.filter(e => e.date === ctx.today);
+    const todayRev = todayEntries.reduce((s,e) => s + e.amount + e.socks, 0);
+    const todayUpi = todayEntries.reduce((s,e) => s + e.playUpi + e.socksUpi, 0);
+    const todayCash = todayEntries.reduce((s,e) => s + e.playCash + e.socksCash, 0);
+    const todayKids = todayEntries.reduce((s,e) => s + e.numKids, 0);
+    const playing = todayEntries.filter(e => e.timeIn && !e.timeOut);
+
+    if (q.includes("how many") && (q.includes("kid") || q.includes("entr"))) {
+      return `Today has **${todayKids} kids** across **${todayEntries.length} entries**.`;
+    }
+    if (q.includes("revenue") || q.includes("total") || q.includes("earning") || q.includes("collection")) {
+      return `Today's total: **₹${todayRev.toLocaleString("en-IN")}**\nUPI: ₹${todayUpi.toLocaleString("en-IN")} · Cash: ₹${todayCash.toLocaleString("en-IN")}`;
+    }
+    if (q.includes("playing") || q.includes("active")) {
+      if (!playing.length) return "No kids are playing right now.";
+      return `**${playing.length} kids** playing now:\n` + playing.map(e => `• ${e.name}`).join("\n");
+    }
+    if (q.includes("birthday") || q.includes("bday")) {
+      const booked = ctx.birthdays.filter(b => b.status === "booking");
+      const upcoming = ctx.birthdays.filter(b => b.status === "enquiry");
+      return `**${booked.length} birthdays** booked this month, **${upcoming.length} enquiries** pending.`;
+    }
+    if (q.includes("upi") && q.includes("cash")) {
+      return `Today's breakdown:\nUPI: **₹${todayUpi.toLocaleString("en-IN")}** · Cash: **₹${todayCash.toLocaleString("en-IN")}**\nTotal: ₹${todayRev.toLocaleString("en-IN")}`;
+    }
+    return `I can help with entries and birthday data! Try asking:\n• "How many kids today?"\n• "Today's revenue"\n• "Who's playing now?"\n• "Birthday bookings this month"`;
+  }
 
   useEffect(() => {
     fetchEntries();
@@ -1072,6 +1140,57 @@ function App() {
                 })}
               </div>
             )}
+
+            {/* Chat Agent */}
+            <div className={`ft-chat ${chatOpen?"ft-chat--open":""}`}>
+              <div className="ft-chat-header" onClick={()=>setChatOpen(!chatOpen)}>
+                <div className="ft-chat-avatar">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+                </div>
+                <div className="ft-chat-header-text">
+                  <div className="ft-chat-header-title">FunTunes Assistant</div>
+                  <div className="ft-chat-header-sub">Ask about entries, revenue, birthdays</div>
+                </div>
+                <div className="ft-chat-toggle">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </div>
+              </div>
+
+              <div className="ft-chat-body">
+                {chatMessages.length === 0 && (
+                  <>
+                    <div className="ft-chat-welcome">Hi! I can help you check entries, revenue, and birthday data. Try one of these:</div>
+                    <div className="ft-chat-chips">
+                      <button className="ft-chat-chip" onClick={()=>handleChatSend("How many kids today?")}>Kids today</button>
+                      <button className="ft-chat-chip" onClick={()=>handleChatSend("Today's revenue")}>Revenue</button>
+                      <button className="ft-chat-chip" onClick={()=>handleChatSend("Who's playing now?")}>Playing now</button>
+                      <button className="ft-chat-chip" onClick={()=>handleChatSend("Birthday bookings this month")}>Birthdays</button>
+                    </div>
+                  </>
+                )}
+                <div className="ft-chat-messages">
+                  {chatMessages.map((m,i) => (
+                    <div key={i} className={`ft-chat-msg ft-chat-msg--${m.role}`}
+                      dangerouslySetInnerHTML={{__html: m.text.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\n/g,"<br/>")}} />
+                  ))}
+                  {chatLoading && (
+                    <div className="ft-chat-typing">
+                      <div className="ft-chat-dot"></div><div className="ft-chat-dot"></div><div className="ft-chat-dot"></div>
+                    </div>
+                  )}
+                  <div ref={chatEndRef} />
+                </div>
+                <div className="ft-chat-input-row">
+                  <input className="ft-chat-input" placeholder="Ask me anything..."
+                    value={chatInput} onChange={e=>setChatInput(e.target.value)}
+                    onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();handleChatSend();}}}
+                  />
+                  <button className="ft-chat-send" disabled={!chatInput.trim()||chatLoading} onClick={()=>handleChatSend()}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
 
           </div>
         )}
